@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#2563eb">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="我的血壓">
+  <title>我的血壓日誌</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#f4f6f8;font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif;color:#202124}
+    header{position:sticky;top:0;z-index:5;background:#fff;padding:14px 16px;border-bottom:1px solid #e5e7eb}
+    h1{font-size:22px;margin:0}.sub{font-size:12px;color:#6b7280}
+    main{max-width:820px;margin:auto;padding:12px 14px 90px}
+    .card{background:#fff;border-radius:16px;padding:15px;margin-bottom:12px;box-shadow:0 1px 4px #0001}
+    h2{font-size:17px;margin:0 0 11px}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+    .three,.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+    label{display:block;font-size:12px;color:#6b7280;margin-bottom:4px}
+    input,select,button{font:inherit}
+    input,select{width:100%;padding:10px;border:1px solid #d7dbe0;border-radius:10px;background:#fff;font-size:16px}
+    button{border:0;border-radius:10px;padding:10px 12px}
+    .primary{background:#2563eb;color:#fff;font-weight:650;width:100%;margin-top:10px}
+    .light{background:#eef2f7}.danger{background:#fee2e2;color:#b91c1c}
+    .stat{background:#f7f8fa;padding:10px;border-radius:12px;text-align:center}
+    .stat b{display:block;font-size:21px}.stat span{font-size:11px;color:#6b7280}
+    canvas{width:100%;height:240px;border:1px solid #e5e7eb;border-radius:12px}
+    .record{display:grid;grid-template-columns:72px 1fr 50px 38px;gap:7px;align-items:center;padding:9px 0;border-bottom:1px solid #eee;font-size:13px}
+    .bp{font-size:17px;font-weight:700}.small,.note{font-size:11px;color:#6b7280}
+    .toolbar{display:flex;gap:7px;flex-wrap:wrap}.toolbar button{flex:1}
+    .hero{background:#eff6ff;border:1px solid #bfdbfe}.hero h2{color:#1d4ed8}
+    .quick{display:flex;gap:8px;margin-bottom:10px}.quick button{flex:1}
+    @media(max-width:520px){.record{grid-template-columns:62px 1fr 45px 34px}}
+  </style>
+</head>
+<body>
+<header>
+  <h1>🩺 我的血壓日誌</h1>
+  <div class="sub">長期紀錄＋醫師看診摘要</div>
+</header>
+<main>
+
+<section class="card">
+  <h2>新增血壓</h2>
+  <div class="quick">
+    <button class="light" onclick="setPeriod('早上')">🌅 早上</button>
+    <button class="light" onclick="setPeriod('晚上')">🌙 晚上</button>
+  </div>
+  <div class="grid">
+    <div><label>日期</label><input id="date" type="date"></div>
+    <div><label>時間</label><input id="time" type="time"></div>
+    <div><label>時段</label><select id="period"><option>早上</option><option>晚上</option><option>其他</option></select></div>
+    <div><label>備註</label><input id="note" placeholder="例如：服藥前、服藥後"></div>
+  </div>
+  <div class="three" style="margin-top:9px">
+    <div><label>收縮壓</label><input id="sys" type="number" inputmode="numeric" placeholder="120"></div>
+    <div><label>舒張壓</label><input id="dia" type="number" inputmode="numeric" placeholder="80"></div>
+    <div><label>脈搏</label><input id="pulse" type="number" inputmode="numeric" placeholder="80"></div>
+  </div>
+  <button class="primary" onclick="add()">＋ 儲存</button>
+</section>
+
+<section class="card hero">
+  <h2>👨‍⚕️ 看診模式</h2>
+  <div class="grid">
+    <div><label>開始日期</label><input id="rs" type="date"></div>
+    <div><label>結束日期</label><input id="re" type="date"></div>
+  </div>
+  <div class="quick" style="margin-top:9px">
+    <button class="light" onclick="setRange(7)">7 天</button>
+    <button class="light" onclick="setRange(30)">30 天</button>
+    <button class="light" onclick="setRange(90)">90 天</button>
+  </div>
+  <button class="primary" onclick="report()">產生一頁式醫師摘要</button>
+  <div class="note" style="margin-top:8px">會整理平均血壓、早晚平均、最高／最低值、脈搏與完整紀錄，可直接給醫師看，也可列印／另存 PDF。</div>
+</section>
+
+<section class="card">
+  <h2>目前選取月份</h2>
+  <div class="stats">
+    <div class="stat"><b id="as">—</b><span>平均收縮壓</span></div>
+    <div class="stat"><b id="ad">—</b><span>平均舒張壓</span></div>
+    <div class="stat"><b id="ap">—</b><span>平均脈搏</span></div>
+  </div>
+</section>
+
+<section class="card"><h2>近 30 筆血壓趨勢</h2><canvas id="chart" width="760" height="240"></canvas></section>
+
+<section class="card">
+  <div class="grid"><div><h2>紀錄明細</h2></div><div><select id="month" onchange="render()"></select></div></div>
+  <div id="list"></div>
+</section>
+
+<section class="card">
+  <h2>備份</h2>
+  <div class="toolbar">
+    <button class="light" onclick="backup()">備份 JSON</button>
+    <button class="light" onclick="file.click()">還原</button>
+    <button class="danger" onclick="wipe()">全部刪除</button>
+  </div>
+  <input id="file" type="file" accept=".json" hidden onchange="restore(event)">
+  <p class="note">長期使用建議定期備份到 iCloud 或其他雲端空間。</p>
+</section>
+</main>
+
+<script>
+const KEY='bp_doctor_diary_pwa_v1';
+const seed=[
+{"date":"2026-07-31","time":"08:30","period":"早上","sys":124,"dia":89,"pulse":88,"note":""},
+{"date":"2026-07-31","time":"10:30","period":"早上","sys":125,"dia":86,"pulse":77,"note":""},
+{"date":"2026-07-31","time":"14:30","period":"其他","sys":126,"dia":85,"pulse":85,"note":""},
+{"date":"2026-07-31","time":"17:00","period":"晚上","sys":123,"dia":84,"pulse":85,"note":""},
+{"date":"2026-08-01","time":"08:30","period":"早上","sys":125,"dia":89,"pulse":99,"note":""},
+{"date":"2026-08-03","time":"08:20","period":"早上","sys":129,"dia":89,"pulse":92,"note":""},
+{"date":"2026-08-03","time":"16:00","period":"其他","sys":125,"dia":88,"pulse":84,"note":""},
+{"date":"2026-08-04","time":"12:00","period":"其他","sys":131,"dia":88,"pulse":84,"note":"紙本未註明時間"},
+{"date":"2026-08-05","time":"17:00","period":"晚上","sys":118,"dia":79,"pulse":92,"note":""},
+{"date":"2026-08-06","time":"08:50","period":"早上","sys":114,"dia":80,"pulse":86,"note":""},
+{"date":"2026-08-06","time":"14:00","period":"其他","sys":121,"dia":86,"pulse":85,"note":""},
+{"date":"2026-08-06","time":"17:00","period":"晚上","sys":119,"dia":84,"pulse":85,"note":""},
+{"date":"2026-08-10","time":"17:00","period":"晚上","sys":136,"dia":94,"pulse":85,"note":""},
+{"date":"2026-08-11","time":"14:00","period":"其他","sys":127,"dia":92,"pulse":83,"note":""},
+{"date":"2026-08-11","time":"17:00","period":"晚上","sys":132,"dia":93,"pulse":80,"note":""},
+{"date":"2026-08-12","time":"09:00","period":"早上","sys":133,"dia":90,"pulse":79,"note":""},
+{"date":"2026-08-12","time":"10:00","period":"早上","sys":124,"dia":85,"pulse":80,"note":""},
+{"date":"2026-08-13","time":"10:30","period":"早上","sys":131,"dia":78,"pulse":91,"note":""}
+];
+
+let records=JSON.parse(localStorage.getItem(KEY)||'null') || seed.map((r,i)=>({...r,id:Date.now()+i}));
+const $=x=>document.getElementById(x);
+const pad=n=>String(n).padStart(2,'0');
+const save=()=>localStorage.setItem(KEY,JSON.stringify(records));
+function todayStr(){let d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`}
+function init(){
+  let d=new Date(); $('date').value=todayStr(); $('time').value=`${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  months(); setRange(30); render();
+}
+function setPeriod(p){$('period').value=p}
+function setRange(days){
+  let end=new Date(); $('re').value=todayStr();
+  let s=new Date(end); s.setDate(s.getDate()-(days-1)); $('rs').value=s.toISOString().slice(0,10);
+}
+function months(){
+  let ms=[...new Set(records.map(r=>r.date.slice(0,7)))].sort().reverse();
+  let m=todayStr().slice(0,7); if(!ms.includes(m))ms.unshift(m);
+  $('month').innerHTML=ms.map(x=>`<option>${x}</option>`).join('');
+}
+function add(){
+  let r={id:Date.now(),date:$('date').value,time:$('time').value,period:$('period').value,sys:+$('sys').value,dia:+$('dia').value,pulse:+$('pulse').value,note:$('note').value.trim()};
+  if(!r.date||!r.time||!r.sys||!r.dia||!r.pulse)return alert('請完整輸入血壓與脈搏');
+  if(r.sys<60||r.sys>260||r.dia<30||r.dia>160||r.pulse<30||r.pulse>220)return alert('數值看起來不太合理，請再確認');
+  records.push(r); records.sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)); save(); months(); $('month').value=r.date.slice(0,7);
+  $('sys').value=$('dia').value=$('pulse').value=$('note').value=''; render();
+}
+function avg(a,k){return a.length?Math.round(a.reduce((s,r)=>s+r[k],0)/a.length):'—'}
+function render(){
+  let a=records.filter(r=>r.date.slice(0,7)==$('month').value);
+  $('as').textContent=avg(a,'sys'); $('ad').textContent=avg(a,'dia'); $('ap').textContent=avg(a,'pulse');
+  $('list').innerHTML=a.slice().reverse().map(r=>`<div class="record"><div><b>${r.date.slice(5)}</b><br><span class="small">${r.time}</span></div><div><span class="bp">${r.sys}/${r.dia}</span><br><span class="small">${r.period}${r.note?'・'+r.note:''}</span></div><div>${r.pulse}<br><span class="small">脈搏</span></div><button class="danger" onclick="del(${r.id})">刪</button></div>`).join('')||'<p class="note">本月無紀錄</p>';
+  draw(records.slice(-30));
+}
+function del(id){if(confirm('刪除這筆紀錄？')){records=records.filter(r=>r.id!=id);save();render()}}
+function draw(a){
+  let c=$('chart'),x=c.getContext('2d'),w=c.width,h=c.height;x.clearRect(0,0,w,h);
+  if(!a.length)return;
+  let vals=a.flatMap(r=>[r.sys,r.dia]),mn=Math.floor((Math.min(...vals)-10)/10)*10,mx=Math.ceil((Math.max(...vals)+10)/10)*10,L=45,R=12,T=20,B=30;
+  let X=i=>L+i*(w-L-R)/Math.max(1,a.length-1),Y=v=>T+(mx-v)*(h-T-B)/(mx-mn);
+  x.font='11px sans-serif';
+  for(let v=mn;v<=mx;v+=10){x.strokeStyle='#e5e7eb';x.beginPath();x.moveTo(L,Y(v));x.lineTo(w-R,Y(v));x.stroke();x.fillStyle='#666';x.fillText(v,8,Y(v)+4)}
+  function ln(k,col){x.beginPath();a.forEach((r,i)=>i?x.lineTo(X(i),Y(r[k])):x.moveTo(X(i),Y(r[k])));x.strokeStyle=col;x.lineWidth=2;x.stroke()}
+  ln('sys','#2563eb');ln('dia','#ef4444');
+}
+function report(){
+  let s=$('rs').value,e=$('re').value,a=records.filter(r=>r.date>=s&&r.date<=e);
+  if(!a.length)return alert('這段期間沒有紀錄');
+  let av=k=>Math.round(a.reduce((z,r)=>z+r[k],0)/a.length),am=a.filter(r=>r.period==='早上'),pm=a.filter(r=>r.period==='晚上'),
+      avbp=z=>z.length?`${Math.round(z.reduce((q,r)=>q+r.sys,0)/z.length)}/${Math.round(z.reduce((q,r)=>q+r.dia,0)/z.length)}`:'—',
+      hi=a.reduce((u,v)=>v.sys>u.sys?v:u),lo=a.reduce((u,v)=>v.sys<u.sys?v:u),
+      rows=a.map(r=>`<tr><td>${r.date}</td><td>${r.time}</td><td>${r.period}</td><td><b>${r.sys}/${r.dia}</b></td><td>${r.pulse}</td><td>${r.note||''}</td></tr>`).join('');
+  let w=window.open('','_blank');
+  if(!w)return alert('請允許開啟新視窗');
+  w.document.write(`<!doctype html><meta charset="utf-8"><title>血壓看診摘要</title>
+  <style>body{font-family:-apple-system,"PingFang TC",sans-serif;max-width:900px;margin:auto;padding:22px;color:#111}h1{margin-bottom:3px}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:15px 0}.c{border:1px solid #ddd;border-radius:10px;padding:11px}.c b{font-size:21px;display:block}.sm{font-size:12px;color:#666}table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:6px;border-bottom:1px solid #ddd;text-align:left}th{background:#f5f5f5}button{position:fixed;right:15px;top:15px;background:#2563eb;color:#fff;border:0;border-radius:8px;padding:10px}@media print{button{display:none}}</style>
+  <button onclick="print()">列印／存 PDF</button><h1>🩺 血壓看診摘要</h1><div class="sm">${s} ～ ${e}｜共 ${a.length} 筆</div>
+  <div class="cards"><div class="c"><span class="sm">平均血壓</span><b>${av('sys')}/${av('dia')}</b></div><div class="c"><span class="sm">平均脈搏</span><b>${av('pulse')}</b></div><div class="c"><span class="sm">早上平均</span><b>${avbp(am)}</b></div><div class="c"><span class="sm">晚上平均</span><b>${avbp(pm)}</b></div></div>
+  <p><b>最高收縮壓：</b>${hi.sys}/${hi.dia}（${hi.date} ${hi.time}）　<b>最低收縮壓：</b>${lo.sys}/${lo.dia}（${lo.date} ${lo.time}）</p>
+  <h2>完整紀錄</h2><table><tr><th>日期</th><th>時間</th><th>時段</th><th>血壓</th><th>脈搏</th><th>備註</th></tr>${rows}</table>
+  <p class="sm">本摘要供就診時快速檢視居家血壓變化，診療仍由醫師依整體臨床狀況判斷。</p>`);
+  w.document.close();
+}
+function backup(){
+  let b=new Blob([JSON.stringify({records},null,2)],{type:'application/json'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download='血壓日誌備份.json';a.click();URL.revokeObjectURL(a.href);
+}
+function restore(e){
+  let f=e.target.files[0];if(!f)return;let rd=new FileReader();
+  rd.onload=()=>{try{records=JSON.parse(rd.result).records;save();months();render();alert('已還原')}catch{alert('檔案格式錯誤')}};
+  rd.readAsText(f);
+}
+function wipe(){if(confirm('確定刪除全部紀錄？請先備份。')){records=[];save();months();render()}}
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js'))}
+init();
+</script>
+</body></html>
